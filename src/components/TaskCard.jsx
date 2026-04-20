@@ -18,13 +18,25 @@ const buildDailyMarkers = (completionDates = []) => {
 const TaskCard = ({
   task,
   onComplete,
+  onUncomplete,
   onDelete,
   onStartEdit,
   dragHandleProps,
   showActions = true,
   isHistory = false,
+  showEditAction = !isHistory,
+  showDeleteAction = true,
+  showCompleteAction = true,
 }) => {
   const dailyMarkers = task.type === 'daily' ? buildDailyMarkers(task.completionDates) : [];
+  const canMarkDone = showCompleteAction && typeof onComplete === 'function';
+  const canMarkUndone = showCompleteAction && typeof onUncomplete === 'function';
+  const showInlineTaskActions = showActions && showCompleteAction && (canMarkDone || canMarkUndone);
+  const markDoneDisabled = task.completedToday || !canMarkDone;
+  const markUndoneDisabled = !task.completedToday || !canMarkUndone;
+  const hasSecondaryActions =
+    (showEditAction && typeof onStartEdit === 'function') ||
+    (showDeleteAction && typeof onDelete === 'function');
 
   return (
     <motion.article
@@ -37,7 +49,32 @@ const TaskCard = ({
     >
       <div className="task-head">
         <div className="task-heading">
-          <h4>{task.title}</h4>
+          <div className="task-title-row">
+            <h4>{task.title}</h4>
+
+            {showInlineTaskActions ? (
+              <div className="task-inline-actions">
+                <button
+                  type="button"
+                  className="btn gold small"
+                  onClick={canMarkDone ? () => onComplete(task) : undefined}
+                  disabled={markDoneDisabled}
+                >
+                  Mark as Done
+                </button>
+
+                <button
+                  type="button"
+                  className="btn ghost small"
+                  onClick={canMarkUndone ? () => onUncomplete(task) : undefined}
+                  disabled={markUndoneDisabled}
+                >
+                  Mark as Undone
+                </button>
+              </div>
+            ) : null}
+          </div>
+
           <div className="task-meta-row">
             <span className={`type-pill ${task.type}`}>{task.type === 'daily' ? 'Daily' : 'One-Time'}</span>
             {task.type === 'daily' ? <span className="streak-pill">🔥 {task.streak} streak</span> : null}
@@ -60,28 +97,19 @@ const TaskCard = ({
         </div>
       ) : null}
 
-      {showActions ? (
+      {showActions && hasSecondaryActions ? (
         <div className="task-actions">
-          {!isHistory ? (
-            <button
-              type="button"
-              className="btn gold small"
-              onClick={() => onComplete(task)}
-              disabled={task.completedToday}
-            >
-              {task.completedToday ? 'Done Today' : task.type === 'daily' ? 'Complete Today' : 'Complete'}
-            </button>
-          ) : null}
-
-          {!isHistory ? (
+          {showEditAction && typeof onStartEdit === 'function' ? (
             <button type="button" className="btn ghost small" onClick={() => onStartEdit(task)}>
               Edit
             </button>
           ) : null}
 
-          <button type="button" className="btn danger small" onClick={() => onDelete(task._id)}>
-            Delete
-          </button>
+          {showDeleteAction && typeof onDelete === 'function' ? (
+            <button type="button" className="btn danger small" onClick={() => onDelete(task._id)}>
+              Delete
+            </button>
+          ) : null}
         </div>
       ) : null}
     </motion.article>

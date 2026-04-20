@@ -28,7 +28,7 @@ const FILTERS = [
   { value: 'daily', label: 'Daily' },
 ];
 
-const SortableTaskItem = ({ task, onComplete, onDelete, onStartEdit, dragEnabled }) => {
+const SortableTaskItem = ({ task, onComplete, onUncomplete, onDelete, onStartEdit, dragEnabled }) => {
   const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: task._id });
 
   const style = {
@@ -43,6 +43,7 @@ const SortableTaskItem = ({ task, onComplete, onDelete, onStartEdit, dragEnabled
       <TaskCard
         task={task}
         onComplete={onComplete}
+        onUncomplete={onUncomplete}
         onDelete={onDelete}
         onStartEdit={onStartEdit}
         dragHandleProps={dragHandleProps}
@@ -65,6 +66,7 @@ const TaskManagerPage = () => {
     updateTask,
     deleteTask,
     completeTask,
+    uncompleteTask,
     reorderTasks,
   } = useTasks();
 
@@ -152,6 +154,14 @@ const TaskManagerPage = () => {
       await completeTask(task);
     } catch (error) {
       toast.error(error?.response?.data?.message || 'Unable to complete task.');
+    }
+  };
+
+  const handleUncomplete = async (task) => {
+    try {
+      await uncompleteTask(task);
+    } catch (error) {
+      toast.error(error?.response?.data?.message || 'Unable to unmark task.');
     }
   };
 
@@ -263,6 +273,7 @@ const TaskManagerPage = () => {
                         key={task._id}
                         task={task}
                         onComplete={handleComplete}
+                        onUncomplete={handleUncomplete}
                         onDelete={handleDelete}
                         onStartEdit={handleStartEdit}
                         dragEnabled={canReorder}
@@ -292,9 +303,8 @@ const TaskManagerPage = () => {
               <TaskCard
                 key={task._id}
                 task={task}
-                onComplete={() => {}}
+                onUncomplete={handleUncomplete}
                 onDelete={handleDelete}
-                onStartEdit={() => {}}
                 isHistory
               />
             ))}

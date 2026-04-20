@@ -6,12 +6,23 @@ import api from '../api/client.js';
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 import ProgressTracker from '../components/ProgressTracker.jsx';
 import StatsCard from '../components/StatsCard.jsx';
+import TaskCard from '../components/TaskCard.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useTasks } from '../context/TaskContext.jsx';
 
 const DashboardPage = () => {
   const { user } = useAuth();
-  const { tasks, dailyTasks, dailyProgress, isLoading, setFilter } = useTasks();
+  const {
+    tasks,
+    history,
+    dailyTasks,
+    dailyProgress,
+    isLoading,
+    isHistoryLoading,
+    setFilter,
+    completeTask,
+    uncompleteTask,
+  } = useTasks();
 
   const [analytics, setAnalytics] = useState(null);
   const [isAnalyticsLoading, setIsAnalyticsLoading] = useState(true);
@@ -36,16 +47,50 @@ const DashboardPage = () => {
     fetchAnalytics();
   }, []);
 
-  const focusTasks = useMemo(() => tasks.filter((task) => !task.completedToday).slice(0, 5), [tasks]);
+  const allDashboardTasks = useMemo(() => {
+    const mergedTasks = [...tasks, ...history];
+    const dedupedTasks = Array.from(new Map(mergedTasks.map((task) => [task._id, task])).values());
+
+    return dedupedTasks.sort((firstTask, secondTask) => {
+      if (firstTask.completedToday !== secondTask.completedToday) {
+        return firstTask.completedToday ? 1 : -1;
+      }
+
+      const firstOrder = Number.isFinite(firstTask.order) ? firstTask.order : Number.MAX_SAFE_INTEGER;
+      const secondOrder = Number.isFinite(secondTask.order) ? secondTask.order : Number.MAX_SAFE_INTEGER;
+
+      if (firstOrder !== secondOrder) {
+        return firstOrder - secondOrder;
+      }
+
+      return new Date(secondTask.createdAt).getTime() - new Date(firstTask.createdAt).getTime();
+    });
+  }, [history, tasks]);
+
+  const handleComplete = async (task) => {
+    try {
+      await completeTask(task);
+    } catch (error) {
+      toast.error(error?.response?.data?.message || 'Unable to mark task as done.');
+    }
+  };
+
+  const handleUncomplete = async (task) => {
+    try {
+      await uncompleteTask(task);
+    } catch (error) {
+      toast.error(error?.response?.data?.message || 'Unable to unmark task.');
+    }
+  };
 
   if (isLoading && isAnalyticsLoading) {
     return <LoadingSkeleton lines={5} cardHeight={150} />;
   }
 
   const summary = analytics?.summary || {
-    totalTasks: tasks.length,
-    completedTasks: 0,
-    pendingTasks: tasks.length,
+    totalTasks: allDashboardTasks.length,
+    completedTasks: allDashboardTasks.filter((task) => task.completedToday).length,
+    pendingTasks: allDashboardTasks.filter((task) => !task.completedToday).length,
     completedToday: dailyProgress.completedDaily,
     dailyCompletionRate: dailyProgress.completionRate,
   };
@@ -93,36 +138,39 @@ const DashboardPage = () => {
         />
       </div>
 
-      <div className="dashboard-grid">
+      <div className="dashboard-stack">
+        <section className="glass-card dashboard-task-list-card">
+          <header className="section-header">
+            <h3>All Tasks</h3>
+            <p>Use Mark as Done and Unmark directly from your dashboard.</p>
+          </header>
+
+          {isLoading || isHistoryLoading ? (
+            <LoadingSkeleton lines={4} cardHeight={110} />
+          ) : allDashboardTasks.length === 0 ? (
+            <p className="empty-state">No tasks yet. Add one from the task manager to get started.</p>
+          ) : (
+            <div className="task-list dashboard-task-list">
+              {allDashboardTasks.map((task) => (
+                <TaskCard
+                  key={task._id}
+                  task={task}
+                  onComplete={handleComplete}
+                  onUncomplete={handleUncomplete}
+                  showEditAction={false}
+                  showDeleteAction={false}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+
         <ProgressTracker
           dailyTasks={dailyTasks}
           completionRate={dailyProgress.completionRate}
           completedDaily={dailyProgress.completedDaily}
           totalDaily={dailyProgress.totalDaily}
         />
-
-        <section className="glass-card focus-list">
-          <header className="section-header">
-            <h3>Active Focus List</h3>
-            <p>Top pending priorities right now</p>
-          </header>
-
-          {focusTasks.length === 0 ? (
-            <p className="empty-state">Everything is complete. Add new goals to keep momentum going.</p>
-          ) : (
-            <ul>
-              {focusTasks.map((task) => (
-                <li key={task._id}>
-                  <div>
-                    <strong>{task.title}</strong>
-                    <small>{task.type === 'daily' ? `Daily · 🔥 ${task.streak}` : 'One-Time'}</small>
-                  </div>
-                  <span className="status-tag">Pending</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
       </div>
     </section>
   );

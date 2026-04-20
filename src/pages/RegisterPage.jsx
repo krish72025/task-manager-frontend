@@ -4,6 +4,18 @@ import toast from 'react-hot-toast';
 
 import { useAuth } from '../context/AuthContext.jsx';
 
+const getRegistrationErrorMessage = (error) => {
+  if (error?.response?.data?.message) {
+    return error.response.data.message;
+  }
+
+  if (error?.code === 'ERR_NETWORK') {
+    return 'Cannot reach backend. Start backend on http://localhost:5000 and try again.';
+  }
+
+  return 'Registration failed. Please try again.';
+};
+
 const RegisterPage = () => {
   const navigate = useNavigate();
   const { register } = useAuth();
@@ -30,7 +42,7 @@ const RegisterPage = () => {
       toast.success('Account created. Welcome to the gold standard.');
       navigate('/');
     } catch (error) {
-      toast.error(error?.response?.data?.message || 'Registration failed. Try another email.');
+      toast.error(getRegistrationErrorMessage(error));
     } finally {
       setIsSubmitting(false);
     }

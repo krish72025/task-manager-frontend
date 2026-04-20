@@ -116,6 +116,20 @@ const TaskProvider = ({ children }) => {
     await fetchTasks(filter);
   };
 
+  const uncompleteTask = async (task) => {
+    const endpoint = task.type === 'daily' ? `/tasks/${task._id}/daily-undone` : `/tasks/${task._id}/undone`;
+
+    const { data } = await api.patch(endpoint);
+    toast.success(data.message || 'Task updated.');
+
+    if (task.type === 'one-time') {
+      await Promise.all([fetchTasks(filter), fetchHistory()]);
+      return;
+    }
+
+    await fetchTasks(filter);
+  };
+
   const reorderTasks = async (nextTasks) => {
     setTasks(nextTasks);
 
@@ -156,6 +170,7 @@ const TaskProvider = ({ children }) => {
       updateTask,
       deleteTask,
       completeTask,
+      uncompleteTask,
       reorderTasks,
     }),
     [
@@ -172,6 +187,7 @@ const TaskProvider = ({ children }) => {
       updateTask,
       deleteTask,
       completeTask,
+      uncompleteTask,
       reorderTasks,
     ]
   );
